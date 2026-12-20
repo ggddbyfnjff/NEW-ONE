@@ -1,5 +1,5 @@
 ' dsh-chat hidden launcher: starts the local chat server without a console window,
-' waits for it to listen, then opens the browser.
+' waits until the local page is ready, then opens the browser.
 Option Explicit
 Dim fso, sh, base
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -13,5 +13,4 @@ End If
 
 sh.CurrentDirectory = base
 sh.Run "node """ & base & "\server.js""", 0, False
-WScript.Sleep 3500
-sh.Run "http://127.0.0.1:3210/", 1, False
+sh.Run "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & base & "\open-chat.ps1"" -Port 3210", 0, False
