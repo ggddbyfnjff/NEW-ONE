@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { GitHubClient } from '../src/github.js';
-import { ChatSync } from '../src/sync.js';
+import { GitHubClient, GitHubError } from '../src/github.js';
+import { ChatSync, initializeWithRetry } from '../src/sync.js';
 import { MockGitHub } from '../test-support/mock-github.js';
 
 const TOKEN = 'test-token';
@@ -85,4 +85,72 @@ test('ChatSync rejects empty and oversized messages', async (t) => {
 
   await assert.rejects(() => sync.sendMessage('   '), /不能为空/);
   await assert.rejects(() => sync.sendMessage('a'.repeat(8001)), /不能超过/);
+});
+
+test('initializeWithRetry retries transient network failures', async () => {
+  let calls = 0;
+  const sync = {
+    async initialize() {
+      calls += 1;
+      if (calls < 3) throw new GitHubError(0, '无法连接 GitHub API：fetch failed');
+      return { ok: true };
+    },
+  };
+  const sleeps = [];
+  const errors = [];
+
+  const result = await initializeWithRetry(sync, {
+    delays: [10, 20, 30],
+    sleep: async (ms) => sleeps.push(ms),
+    logger: { error: (...args) => errors.push(args.join(' ')) },
+  });
+
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls, 3);
+  assert.deepEqual(sleeps, [10, 20]);
+  assert.equal(errors.length, 2);
+});
+
+test('initializeWithRetry does not retry authentication errors', async () => {
+  let calls = 0;
+  const sync = {
+    async initialize() {
+      calls += 1;
+      throw new GitHubError(401, 'Bad credentials');
+    },
+  };
+  const sleeps = [];
+
+  await assert.rejects(
+    () => initializeWithRetry(sync, {
+      delays: [10, 20],
+      sleep: async (ms) => sleeps.push(ms),
+      logger: { error: () => {} },
+    }),
+    /Bad credentials/
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(sleeps, []);
+});
+
+test('initializeWithRetry retries server errors until the configured limit', async () => {
+  let calls = 0;
+  const sync = {
+    async initialize() {
+      calls += 1;
+      throw new GitHubError(502, 'Bad gateway');
+    },
+  };
+  const sleeps = [];
+
+  await assert.rejects(
+    () => initializeWithRetry(sync, {
+      delays: [10, 20],
+      sleep: async (ms) => sleeps.push(ms),
+      logger: { error: () => {} },
+    }),
+    /Bad gateway/
+  );
+  assert.equal(calls, 3);
+  assert.deepEqual(sleeps, [10, 20]);
 });

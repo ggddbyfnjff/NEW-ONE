@@ -1,8 +1,11 @@
 import {
   describeGitHubError,
+  GitHubError,
   normalizeComment,
   ValidationError,
 } from './github.js';
+
+export const INITIALIZE_RETRY_DELAYS_MS = [2000, 4000, 8000, 15000, 15000];
 
 const INITIAL_PAGE_SIZE = 100;
 const MAX_CACHED_MESSAGES = 500;
@@ -15,6 +18,38 @@ function compareMessages(a, b) {
   const bTime = Date.parse(b.createdAt) || 0;
   if (aTime !== bTime) return aTime - bTime;
   return String(a.id).localeCompare(String(b.id), 'en', { numeric: true });
+}
+
+/**
+ * Startup should survive a short GitHub outage or a reset TLS connection.
+ * Authentication and other client errors are not retried.
+ */
+export function isRetryableInitializeError(error) {
+  return error instanceof GitHubError
+    && (error.status === 0 || (error.status >= 500 && error.status < 600));
+}
+
+export async function initializeWithRetry(sync, {
+  delays = INITIALIZE_RETRY_DELAYS_MS,
+  logger = console,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+} = {}) {
+  let attempt = 0;
+  for (;;) {
+    try {
+      return await sync.initialize();
+    } catch (error) {
+      const delay = delays[attempt];
+      if (!isRetryableInitializeError(error) || delay === undefined) throw error;
+
+      attempt += 1;
+      logger.error(
+        `连接 GitHub 失败（第 ${attempt} 次）：${describeGitHubError(error)}；`
+        + `${Math.round(delay / 1000)} 秒后重试…`
+      );
+      await sleep(delay);
+    }
+  }
 }
 
 /**

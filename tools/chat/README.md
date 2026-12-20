@@ -27,10 +27,10 @@
    - 文件里只放一行令牌，不要加引号
    - 也可以改用环境变量 `GITHUB_TOKEN`（见下面的配置表）；环境变量优先
 4. 双击 `start-chat.cmd`。
-5. 浏览器会自动打开 <http://127.0.0.1:3210/>；如果没有自动打开，手动访问这个地址。
+5. 本地服务就绪后浏览器会自动打开 <http://127.0.0.1:3210/>；如果没有自动打开，手动访问这个地址。
 6. 在输入框输入消息，按 Enter 发送，Shift+Enter 换行。
 
-不想看到命令行窗口时，可以双击 `start-chat-hidden.vbs`：它在后台启动服务，约 3.5 秒后自动打开浏览器；双击 `stop-chat.vbs` 可静默停止。这两个脚本固定使用端口 3210，并要求本目录存在 `token.txt`。
+不想看到命令行窗口时，可以双击 `start-chat-hidden.vbs`：它在后台启动服务，等本地页面可以访问后自动打开浏览器；双击 `stop-chat.vbs` 可静默停止。这两个脚本固定使用端口 3210，并要求本目录存在 `token.txt`。
 
 `token.txt` 已加入 `.gitignore`，不会被提交。任何情况下都不要把令牌写进源码、Issue 或截图。
 
@@ -89,6 +89,9 @@ start-chat.cmd
 **端口被占用**
 设置 `CHAT_PORT=3211` 后重新启动。
 
+**启动时一直显示「正在连接 GitHub…」**
+本地服务会自动重试几次（网络恢复后继续启动）；一直失败时请检查网络或 GitHub 状态后重新启动。
+
 **打不开页面 / 一直显示刷新失败**
 确认启动窗口还在运行、没有报错；手动打开窗口里打印的地址。关闭启动窗口或按 Ctrl+C 会停止服务；用 `start-chat-hidden.vbs` 启动时没有窗口，请双击 `stop-chat.vbs` 停止。
 
@@ -114,6 +117,7 @@ tools/chat/
   start-chat.cmd         Windows 双击启动
   start-chat-hidden.vbs  Windows 无窗口启动（固定端口 3210，需 token.txt）
   stop-chat.vbs          Windows 静默停止（固定端口 3210）
+  open-chat.ps1          等待本地服务就绪后打开浏览器
   src/config.js          环境变量与令牌读取
   src/github.js          GitHub REST 客户端、评论归一化
   src/sync.js            本地评论缓存与轮询合并

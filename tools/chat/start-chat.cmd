@@ -13,7 +13,7 @@ set "port=%CHAT_PORT%"
 if not defined port set "port=3210"
 
 echo Starting local chat tool on port %port% ...
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:%port%/'"
+start "" /b powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0open-chat.ps1" -Port %port%
 node "%~dp0server.js"
 set "exit_code=%errorlevel%"
 if not "%exit_code%"=="0" goto failed

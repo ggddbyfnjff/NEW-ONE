@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from './src/config.js';
 import { describeGitHubError, GitHubClient } from './src/github.js';
 import { createChatServer } from './src/server.js';
-import { ChatSync } from './src/sync.js';
+import { ChatSync, initializeWithRetry } from './src/sync.js';
 
 const CHAT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(CHAT_DIR, 'public');
@@ -104,7 +104,7 @@ async function main() {
 
   console.log('正在连接 GitHub…');
   try {
-    await sync.initialize();
+    await initializeWithRetry(sync);
   } catch (error) {
     console.error(`启动失败：${describeGitHubError(error)}`);
     process.exitCode = 1;
